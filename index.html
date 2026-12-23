@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spor Takip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1 id="tabTitle">Spor Takip</h1>
+        <p class="sub" id="dateLine"></p>
+      </div>
+      <div class="sync" id="sync">Yükleniyor…</div>
+    </div>
+    <nav class="nav" id="nav" aria-label="Bölümler">
+      <button type="button" data-go="bugun" aria-current="page"><span aria-hidden="true">🏠</span>Bugün</button>
+      <button type="button" data-go="beslenme"><span aria-hidden="true">🍽️</span>Beslenme</button>
+      <button type="button" data-go="antrenman"><span aria-hidden="true">🏋️</span>Antrenman</button>
+      <button type="button" data-go="ilerleme"><span aria-hidden="true">📈</span>İlerleme</button>
+    </nav>
+  </div>
+  <div data-tab="bugun">
+    <div class="scene">
+      <svg id="scene" role="img" aria-label="Hedef kiloya giden yol"></svg>
+      <div class="wrap sceneText" id="sceneText"></div>
+    </div>
+    <div class="foot">
+      <div class="wrap today">
+        <div class="rings" id="rings"></div>
+        <div class="quick">
+          <div class="msg" id="msg">Veriler yükleniyor…</div>
+          <div class="btns">
+            <button class="go" id="qSpor" type="button" disabled>🏋️ Spor</button>
+            <button id="qWalk" type="button" disabled>🚶 Yürüyüş</button>
+            <button id="qKilo" type="button" disabled>⚖️ Kilo</button>
+            <button id="qMeal" type="button" disabled>🍽️ Öğün</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <section data-tab="bugun">
+    <div class="card rise">
+      <div class="head"><h2>Bu hafta</h2><span class="muted small">Bir güne dokun, kaydını gör ya da ekle.</span></div>
+      <div class="cal" id="week"></div>
+    </div>
+  </section>
+  <section class="grid2 todayGrid" data-tab="bugun">
+    <div class="card rise">
+      <div class="head">
+        <h2>📝 Kayıtlar</h2>
+        <div class="tabs" id="logFilter">
+          <button class="mini" type="button" data-f="all" aria-pressed="true">Hepsi</button>
+          <button class="mini" type="button" data-f="spor" aria-pressed="false">Spor</button>
+          <button class="mini" type="button" data-f="yuruyus" aria-pressed="false">Yürüyüş</button>
+          <button class="mini" type="button" data-f="kilo" aria-pressed="false">Kilo</button>
+          <button class="mini" type="button" data-f="ogun" aria-pressed="false">Öğün</button>
+        </div>
+      </div>
+      <div class="log" id="log"></div>
+      <button class="link" id="logMore" type="button" hidden>Daha fazla göster</button>
+    </div>
+    <div class="stack">
+      <div class="card rise">
+        <h2>Bugün yediklerin</h2>
+        <div id="tNut"></div>
+      </div>
+      <div class="card rise">
+        <h2>Sıradaki rozetler</h2>
+        <div class="nextb" id="nextB"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid2" id="nutSec" data-tab="beslenme" hidden>
+    <div class="card rise">
+      <div class="head">
+        <div><h2>🍽️ Beslenme</h2><div class="muted small" id="nDate"></div></div>
+        <div class="row"><button class="mini" id="nPrev" type="button" aria-label="Önceki gün">‹</button><button class="mini" id="nToday" type="button">Bugün</button><button class="mini" id="nNext" type="button" aria-label="Sonraki gün">›</button></div>
+      </div>
+      <div class="nut"><div class="kring" id="kRing"></div><div class="macro" id="macros"></div></div>
+      <div class="figs" id="nFigs" style="margin-top:18px"></div>
+      <h3 style="margin-top:18px">💧 Su <span id="wLbl"></span></h3>
+      <div class="water" id="water"></div>
+      <div id="wHist"></div>
+      <h3 style="margin-top:18px">Son 7 gün <span style="font-weight:400">· bir güne dokun, onu göster</span></h3>
+      <div class="bars" id="nBars"></div>
+      <p class="lownote" id="nLow" hidden></p>
+    </div>
+    <div class="card rise">
+      <div class="head">
+        <h2>Öğünler</h2>
+        <div class="row"><button class="mini" id="nGoal" type="button">🎯 Hedefler</button><button class="mini" id="nDayW" type="button" hidden>📝 Günü yaz</button><button class="go mini" id="nAdd" type="button" disabled>+ Öğün ekle</button></div>
+      </div>
+      <div id="favRow"></div>
+      <div class="log" id="meals"></div>
+      <p class="muted small" id="aiNote" style="margin:14px 0 0"></p>
+    </div>
+  </section>
+
+  <section class="grid2" data-tab="antrenman" hidden>
+    <div class="card rise">
+      <div class="head">
+        <div><h2 id="calTitle">Takvim</h2><div class="muted small">Bir güne dokun: o günü gör, kayıt ekle ya da izinli işaretle.</div></div>
+        <div class="row"><button class="mini" id="calPrev" type="button" aria-label="Önceki ay">‹</button><button class="mini" id="calToday" type="button">Bugün</button><button class="mini" id="calNext" type="button" aria-label="Sonraki ay">›</button></div>
+      </div>
+      <div class="cal" id="cal"></div>
+      <div class="key">
+        <span><i style="background:var(--hotbg);border-color:var(--hotbg)"></i>Spora gittim</span>
+        <span><i style="border:2px solid var(--miss)"></i>Spor günüydü, gitmedim</span>
+        <span><i style="border:2px dashed var(--blue)"></i>Planlanan spor günü</span>
+        <span><i style="background:color-mix(in srgb,var(--walk) 22%,var(--bg));border-color:var(--walk)"></i>Sadece yürüdüm</span>
+        <span><i style="background:var(--track)"></i>İzinli / hasta</span>
+      </div>
+    </div>
+    <div class="card rise">
+      <h2 id="monTitle">Bu ay</h2>
+      <p class="muted small" style="margin:0 0 14px">Devam oranı: planladığın spor günlerinden kaçına gittin. İzinli günler sayılmaz.</p>
+      <div class="figs" id="monFigs"></div>
+      <h2 style="margin-top:22px;font-size:22px">🔥 Seriler</h2>
+      <div class="figs" id="streakFigs"></div>
+      <div class="sub8">
+      <h2 style="font-size:22px" id="barsTitle">📊 Son 8 hafta</h2>
+      <p class="muted small" style="margin:0 0 14px"><span class="hot">■</span> spor <span class="pos">■</span> yürüyüş dakikası. Dikey çizgi haftalık toplam hedefin.</p>
+      <div class="bars" id="bars"></div>
+      </div>
+    </div>
+  </section>
+  <section data-tab="antrenman" hidden>
+    <div class="card rise">
+      <div class="head">
+        <div><h2>🏋️ Antrenman günlüğü</h2><div class="muted small">Spor eklerken hareketlerini, setlerini ve kilolarını da yaz; burada gelişimini, rekorlarını ve tahmini maksimum kilonu görürsün. Bir harekete dokun, tüm geçmişi açılsın.</div></div>
+        <button class="go mini" id="jNew" type="button" disabled>+ Antrenman yaz</button>
+      </div>
+      <div class="jgrid">
+        <div><h3>Hareketlerim</h3><div id="jEx"></div></div>
+        <div id="jLastBox"><h3>Son antrenmanlar</h3><div id="jLast"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="histSec" data-tab="antrenman" hidden>
+    <div class="card rise">
+      <div class="head">
+        <div><h2>📈 Antrenman geçmişi</h2><div class="muted small">Zaman içinde ne kadar çalıştığını ve hareketlerinde ne kadar ilerlediğini gösterir. Bir sütuna ya da noktaya dokun, ayrıntısı altta çıksın.</div></div>
+        <div class="tabs" id="hRange">
+          <button class="mini" type="button" data-r="12" aria-pressed="true">12 hafta</button>
+          <button class="mini" type="button" data-r="26" aria-pressed="false">6 ay</button>
+          <button class="mini" type="button" data-r="52" aria-pressed="false">1 yıl</button>
+          <button class="mini" type="button" data-r="0" aria-pressed="false">Tümü</button>
+        </div>
+      </div>
+      <div class="figs" id="hFigs" style="margin:6px 0 18px"></div>
+      <div class="grid2" style="gap:24px">
+        <div>
+          <h3 id="hVolTitle">Haftalık hareket</h3>
+          <div class="hleg"><span><i style="background:var(--hot)"></i>spor dk</span><span><i style="background:var(--walk)"></i>yürüyüş dk</span><span><i style="background:var(--ink);opacity:.5;height:3px;vertical-align:3px"></i>haftalık hedef</span></div>
+          <svg class="hchart" id="hVol" role="img" aria-label="Haftalık hareket grafiği"></svg>
+          <p class="muted small" id="hVolTip" aria-live="polite" style="margin:6px 0 0"></p>
+        </div>
+        <div>
+          <h3>Spor türlerine göre</h3>
+          <div class="hkinds" id="hKinds"></div>
+        </div>
+      </div>
+      <h3 style="margin-top:22px">Hareket gelişimi</h3>
+      <div class="hsel"><label class="muted small" for="hEx">Hareket</label><select id="hEx"></select>
+        <div class="tabs" id="hMetric">
+          <button class="mini" type="button" data-m="top" aria-pressed="true">En yüksek kilo</button>
+          <button class="mini" type="button" data-m="e1" aria-pressed="false">Tahmini maks.</button>
+          <button class="mini" type="button" data-m="vol" aria-pressed="false">Toplam hacim</button>
+        </div>
+      </div>
+      <svg class="hchart" id="hProg" role="img" aria-label="Hareket gelişimi grafiği"></svg>
+      <p class="muted small" id="hProgTip" aria-live="polite" style="margin:6px 0 0"></p>
+    </div>
+  </section>
+  <section class="grid2" data-tab="ilerleme" hidden>
+    <div class="card rise">
+      <div class="head">
+        <div><h2>⚖️ Kilo</h2><div class="muted small" id="wSub">Kilonu tartıldıkça gir. Çizgi 7 günlük ortalamadır; günlük iniş çıkışları yumuşatır.</div></div>
+        <div class="tabs" id="wRange">
+          <button class="mini" type="button" data-r="30" aria-pressed="false">30 gün</button>
+          <button class="mini" type="button" data-r="90" aria-pressed="true">90 gün</button>
+          <button class="mini" type="button" data-r="0" aria-pressed="false">Tümü</button>
+        </div>
+      </div>
+      <div class="empty" id="wEmpty" hidden></div>
+      <svg id="wchart" role="application" aria-roledescription="grafik" tabindex="0" aria-label="Kilo grafiği"></svg>
+      <p class="muted small" id="wTip" aria-live="polite"></p>
+    </div>
+    <div class="card rise tint">
+      <h2>📉 Kilo özeti</h2>
+      <div class="figs" id="wFigs" style="margin-top:12px"></div>
+      <div class="eta" id="wEta"></div>
+      <p class="muted small" id="bmiNote" style="margin:14px 0 0"></p>
+    </div>
+  </section>
+  <section class="grid2" id="bodySec" data-tab="ilerleme" hidden>
+    <div class="card rise">
+      <div class="head">
+        <div><h2>📏 Vücut ölçüleri</h2><div class="muted small">Kilo tek başına her şeyi anlatmaz. Ayda bir ya da iki haftada bir, mezurayla aynı yerden ölç.</div></div>
+        <button class="go mini" id="bAdd" type="button">+ Ölçü ekle</button>
+      </div>
+      <div class="mgrid" id="bFigs"></div>
+      <div class="hsel"><label class="muted small" for="bSel">Grafik</label><select id="bSel"></select></div>
+      <svg class="hchart" id="bChart" role="img" aria-label="Vücut ölçüsü grafiği"></svg>
+      <p class="muted small" id="bTip" aria-live="polite" style="margin:6px 0 0"></p>
+      <div class="log" id="bLog" style="margin-top:10px"></div>
+    </div>
+    <div class="card rise">
+      <div class="head">
+        <div><h2>📸 İlerleme fotoğrafları</h2><div class="muted small">Ayda bir aynı yerde, aynı ışıkta çek. İki tarih seç, yan yana karşılaştır.</div></div>
+        <button class="go mini" id="pAdd" type="button">+ Fotoğraf ekle</button>
+      </div>
+      <p class="muted small" id="pNote" style="margin:0">🔒 Fotoğraflar yalnızca bu cihazda, bu tarayıcıda saklanır. Hesabına, yedeğe ya da başka bir yere gönderilmez.</p>
+      <div id="pCmpBox"></div>
+      <div class="pgal" id="pGal"></div>
+    </div>
+  </section>
+  <section data-tab="ilerleme" hidden>
+    <div class="card rise">
+      <h2>🏅 Rozetler</h2>
+      <p class="muted small" style="margin:0 0 14px" id="badgeSub"></p>
+      <div class="badges" id="badges"></div>
+    </div>
+  </section>
+  <section class="grid2" data-tab="ilerleme" hidden>
+    <div class="card rise">
+      <h2>🎯 Hedefler ve bilgilerim</h2>
+      <p class="muted small" style="margin:0 0 14px">Dünya Sağlık Örgütü yetişkinlere haftada en az 150 dakika orta düzey hareket öneriyor. Varsayılan hedefler buna göre.</p>
+      <form id="goalForm" class="goals" novalidate>
+        <label class="f">Haftalık spor (dk)<input id="gSpor" type="number" min="0" max="10000" step="1" inputmode="numeric"></label>
+        <label class="f">Haftalık yürüyüş (dk)<input id="gWalk" type="number" min="0" max="10000" step="1" inputmode="numeric"></label>
+        <label class="f">Boyun (cm)<input id="gHeight" type="number" min="100" max="250" step="1" inputmode="numeric"></label>
+        <label class="f">Hedef kilon (kg)<input id="gTarget" type="text" inputmode="decimal" autocomplete="off" placeholder="ör. 78,5"></label>
+        <div style="grid-column:1/-1"><div class="muted small" style="margin-bottom:6px" id="gDaysLbl">Spor günlerim (takvimde bu günler kontrol edilir)</div><div class="wd" id="gDays" role="group" aria-labelledby="gDaysLbl"></div></div>
+        <div style="grid-column:1/-1" class="row"><button class="go" type="submit" id="gSave" disabled>Hedefleri kaydet</button><span class="muted small" id="goalMsg" role="status"></span></div>
+      </form>
+    </div>
+    <div class="card rise" style="align-self:start">
+      <h2>💾 Yedek</h2>
+      <p class="muted small" style="margin:0 0 10px" id="storeNote"></p>
+      <div class="row"><button class="mini go" id="dlBtn" type="button" hidden>Yedeği indir</button><button class="mini" id="copyBtn" type="button">Yedeği kopyala</button><button class="mini" id="pasteBtn" type="button">Yedekten geri yükle</button></div>
+    </div>
+  </section>
+</main>
+<footer class="wrap muted small">Kalori tahmini, kaydettiğin son kilo ve hareketin türüne göre ortalama bir hesap (MET değerleri); gerçek değer kişiden kişiye değişir. Tahmini maksimum kilo (1 tekrar) Epley formülüyle, 12 tekrar ve altındaki setlerden hesaplanır. Yemeklerin kalori ve besin değerleri yapay zekânın tahminidir; özellikle yağ, sos ve porsiyon fotoğraftan tam anlaşılmaz, kaydetmeden önce kontrol edip düzelt. Günlük kalori hedefi Mifflin-St Jeor formülüyle tahmin edilir; tıbbi bir durumun varsa hedefini bir diyetisyenle belirle.</footer>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="dlgForm" method="dialog" novalidate>
+    <h2 id="dlgTitle"></h2>
+    <div id="dlgBody" style="display:grid;gap:12px"></div>
+    <div class="err" id="dlgErr" role="alert"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" id="dlgCancel">Vazgeç</button>
+      <button class="go" type="submit" id="dlgOk">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/platform.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
