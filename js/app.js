@@ -237,6 +237,7 @@ async function doSave(){
       try { localStorage.setItem(LS, str); }
       catch { throw userErr('Bu tarayıcıya kaydedilemedi: depolama dolu ya da gizli pencerede kayıt kapalı. Yedeği kopyalayıp yer aç.'); }
       base = str;
+      dispatchEvent(new CustomEvent('sporum:saved', {detail: {json: str}}));
     }
   } catch (e) { if (Store.kind === 'db' && !newer) setSync('err'); throw e; }
   finally { saving = false; if (!$('dlg').open) setTimeout(applyRemote, 0); }
@@ -1924,6 +1925,22 @@ async function boot(){
       Store.watch(onRemote);
       // yerel modda başka sekmede yapılan kayıtlar buraya da gelsin (birbirini ezmesin)
       addEventListener('storage', e => { if (Store.kind === 'local' && e.key === LS && e.newValue) onRemote(e.newValue); });
+      // dış senkron (ör. Google Drive) için üç yönlü birleştirme kancası
+      addEventListener('sporum:merge', e => {
+        if (Store.kind !== 'local' || !data) return;
+        const d = e.detail || {}, remoteStr = d.json;
+        if (!remoteStr) return;
+        const r = parseJSON(remoteStr);
+        if (!r) return;
+        if (isNewer(r)) { markNewer(); if (d.done) d.done({newer: true}); return; }
+        const b = migrate(parseJSON(d.base !== undefined ? d.base : base));
+        data = mergeData(b, data, migrate(r));
+        const mergedStr = JSON.stringify(data);
+        try { localStorage.setItem(LS, mergedStr); base = mergedStr; } catch {}
+        if (!$('goalForm').contains(document.activeElement)) renderGoals();
+        render();
+        if (d.done) d.done({json: mergedStr, changed: mergedStr !== remoteStr});
+      });
       setInterval(tick, 60000);
       // uzun süre arka planda kalan sekme önce sunucudaki güncel hali alsın
       document.addEventListener('visibilitychange', async () => {
