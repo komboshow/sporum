@@ -112,8 +112,12 @@
 
   function loadSavedToken(){
     try {
-      const j = JSON.parse(ssGet(GD_TOK) || 'null');
-      if (j && j.tok && j.exp && Date.now() < j.exp - 60000) return j;
+      const raw = lsGet(GD_TOK) || ssGet(GD_TOK);
+      const j = JSON.parse(raw || 'null');
+      if (j && j.tok && j.exp && Date.now() < j.exp - 60000) {
+        if (!lsGet(GD_TOK)) lsSet(GD_TOK, raw);
+        return j;
+      }
     } catch {}
     return null;
   }
@@ -149,12 +153,44 @@
     card.appendChild(box);
 
     const hasToken = () => !!(tokObj && tokObj.tok && Date.now() < tokObj.exp - 60000);
+    const hasPendingChanges = () => {
+      const cur = lsGet(LS_DATA), base = lsGet(GD_BASE);
+      return !!(cur && cur !== base);
+    };
 
-    function setHeader(text, isBad){
-      const el = document.getElementById('sync');
-      if (!el) return;
-      el.textContent = text;
-      el.classList.toggle('bad', !!isBad);
+    const syncEl = document.getElementById('sync');
+    function triggerSync(){
+      if (state === 'syncing') return;
+      if (hasToken()) syncNow();
+      else connectAndSync();
+    }
+    if (syncEl) {
+      syncEl.addEventListener('click', () => {
+        if (lsGet(GD_ON) === '1' || state === 'err') triggerSync();
+      });
+      syncEl.addEventListener('keydown', e => {
+        if ((e.key === 'Enter' || e.key === ' ') && (lsGet(GD_ON) === '1' || state === 'err')) {
+          e.preventDefault();
+          triggerSync();
+        }
+      });
+    }
+
+    function setHeader(text, isBad, clickable){
+      if (!syncEl) return;
+      syncEl.textContent = text;
+      syncEl.classList.toggle('bad', !!isBad);
+      if (clickable) {
+        syncEl.style.cursor = 'pointer';
+        syncEl.setAttribute('role', 'button');
+        syncEl.setAttribute('tabindex', '0');
+        syncEl.title = 'Google Drive ile eşitlemek için dokun';
+      } else {
+        syncEl.style.cursor = '';
+        syncEl.removeAttribute('role');
+        syncEl.removeAttribute('tabindex');
+        syncEl.removeAttribute('title');
+      }
     }
 
     function updateUI(){
@@ -166,22 +202,30 @@
         note.textContent = '☁️ Google Drive ile eşitleniyor…';
         mainBtn.textContent = '☁️ Eşitleniyor…';
         mainBtn.disabled = true;
-        setHeader('☁️ Drive’a yedekleniyor…', false);
+        setHeader('☁️ Drive’a yedekleniyor…', false, false);
       } else if (state === 'ok' || (state === 'ready' && hasToken())) {
         note.textContent = '☁️ Google Drive bağlı (' + GDRIVE_FILE + ')' + (tStr ? ' · Son yedek: ' + tStr : '');
         mainBtn.textContent = '☁️ Şimdi eşitle';
         mainBtn.disabled = false;
-        setHeader('☁️ Drive’a yedeklendi' + (tStr ? ' · ' + tStr : ''), false);
+        setHeader('☁️ Drive’a yedeklendi' + (tStr ? ' · ' + tStr : ''), false, true);
       } else if (state === 'expired') {
-        note.textContent = '☁️ Google Drive oturumun süresi doldu' + (tStr ? ' (son yedek: ' + tStr + ')' : '') + '. Otomatik yedeklemeye devam etmek için yeniden bağlan.';
-        mainBtn.textContent = '☁️ Drive’a tekrar bağlan';
-        mainBtn.disabled = false;
-        setHeader('☁️ Drive bağlantısı yenilenmeli', true);
+        const pending = hasPendingChanges();
+        if (pending) {
+          note.textContent = '☁️ Yeni değişikliklerin var' + (tStr ? ' (son yedek: ' + tStr + ')' : '') + '. Drive’a yedeklemek için dokun.';
+          mainBtn.textContent = '☁️ Drive’a eşitle';
+          mainBtn.disabled = false;
+          setHeader('☁️ Yedek bekliyor · Dokun', true, true);
+        } else {
+          note.textContent = '☁️ Son yedek' + (tStr ? ': ' + tStr : ' tamam') + '. Google oturumu ~1 saatte bir yenilenir; bekleyen değişikliğin yok.';
+          mainBtn.textContent = '☁️ Drive’ı yenile ve eşitle';
+          mainBtn.disabled = false;
+          setHeader('☁️ Drive yedekli' + (tStr ? ' · ' + tStr : '') + ' · Yenile', false, true);
+        }
       } else if (state === 'err') {
         note.textContent = '☁️ Drive eşitleme hatası: ' + (errText || 'Bağlantı kurulamadı. Verilerin tarayıcıda güvende.');
         mainBtn.textContent = hasToken() ? '☁️ Tekrar dene' : '☁️ Drive’a bağlan';
         mainBtn.disabled = false;
-        setHeader('☁️ Drive eşitleme hatası', true);
+        setHeader('☁️ Drive eşitleme hatası · Dokun', true, true);
       } else {
         note.textContent = '☁️ Google Drive yedeği kapalı. Bağlanırsan verilerin otomatik olarak Drive’ındaki ' + GDRIVE_FILE + ' dosyasına yedeklenir (fotoğraflar hariç).';
         mainBtn.textContent = '☁️ Google Drive’a bağlan';
@@ -196,7 +240,7 @@
       try { res = await fetch(url, Object.assign({}, opts, {headers})); }
       catch { throw err('network', 'Google Drive’a ulaşılamadı'); }
       if (res.status === 401) {
-        tokObj = null; ssSet(GD_TOK, ''); state = 'expired'; updateUI();
+        tokObj = null; lsSet(GD_TOK, ''); ssSet(GD_TOK, ''); state = 'expired'; updateUI();
         throw err('expired', 'Oturum süresi doldu');
       }
       return res;
@@ -320,7 +364,8 @@
                 return;
               }
               tokObj = {tok: resp.access_token, exp: Date.now() + Number(resp.expires_in || 3500) * 1000};
-              ssSet(GD_TOK, JSON.stringify(tokObj));
+              lsSet(GD_TOK, JSON.stringify(tokObj));
+              ssSet(GD_TOK, '');
               lsSet(GD_ON, '1');
               state = 'ready';
               syncNow();
@@ -338,15 +383,13 @@
       }
     }
 
-    mainBtn.addEventListener('click', () => {
-      if (hasToken()) syncNow();
-      else connectAndSync();
-    });
+    mainBtn.addEventListener('click', triggerSync);
 
     offBtn.addEventListener('click', () => {
       clearTimeout(debounceTimer);
       const oldTok = tokObj && tokObj.tok;
       tokObj = null;
+      lsSet(GD_TOK, '');
       ssSet(GD_TOK, '');
       lsSet(GD_ON, '');
       lsSet(GD_FILE_ID, '');
@@ -354,7 +397,7 @@
       lsSet(GD_LAST, '');
       state = 'off'; errText = '';
       updateUI();
-      setHeader('Bu tarayıcıya kaydediliyor', false);
+      setHeader('Bu tarayıcıya kaydediliyor', false, false);
       if (oldTok && window.google && google.accounts && google.accounts.oauth2) {
         try { google.accounts.oauth2.revoke(oldTok, () => {}); } catch {}
       }
