@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spor Takip</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f45e0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sporum">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
@@ -77,6 +83,13 @@
       <div class="card rise">
         <h2>Sıradaki rozetler</h2>
         <div class="nextb" id="nextB"></div>
+      </div>
+      <div class="card rise tint" id="coachCard">
+        <div class="head" style="margin-bottom:8px">
+          <h2>🤖 Haftalık koç</h2>
+          <button class="go mini" id="coachBtn" type="button">✨ Haftamı yorumla</button>
+        </div>
+        <div id="coachBody" class="muted small">Son 7 günlük spor, beslenme, su ve kilo verilerini Gemini ile analiz edip kişisel öneriler al.</div>
       </div>
     </div>
   </section>
@@ -220,9 +233,14 @@
     <div class="card rise">
       <div class="head">
         <div><h2>📸 İlerleme fotoğrafları</h2><div class="muted small">Ayda bir aynı yerde, aynı ışıkta çek. İki tarih seç, yan yana karşılaştır.</div></div>
-        <button class="go mini" id="pAdd" type="button">+ Fotoğraf ekle</button>
+        <div class="row">
+          <button class="mini" id="pExp" type="button" hidden>📤 Dışa aktar</button>
+          <button class="mini" id="pImp" type="button">📥 İçe aktar</button>
+          <button class="go mini" id="pAdd" type="button">+ Fotoğraf ekle</button>
+        </div>
       </div>
-      <p class="muted small" id="pNote" style="margin:0">🔒 Fotoğraflar yalnızca bu cihazda, bu tarayıcıda saklanır. Hesabına, yedeğe ya da başka bir yere gönderilmez.</p>
+      <input id="pImpFile" type="file" accept=".json,application/json" hidden>
+      <p class="muted small" id="pNote" style="margin:0">🔒 Fotoğraflar yalnızca bu cihazda, bu tarayıcıda saklanır. Hesabına, yedeğe ya da başka bir yere gönderilmez; cihaz değiştirirken 📤 Dışa aktar ile ayrı dosya olarak alabilirsin.</p>
       <div id="pCmpBox"></div>
       <div class="pgal" id="pGal"></div>
     </div>

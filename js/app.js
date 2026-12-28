@@ -803,7 +803,7 @@ function renderNut(){
 }
 function render(){
   dirtyIdx();
-  renderHero(); renderCal(); renderNut(); renderJournal(); renderHistory(); renderBars(); renderWeight(); renderBody(); renderWaterHist(); renderBadges(); renderLog();
+  renderHero(); renderCal(); renderNut(); renderJournal(); renderHistory(); renderBars(); renderWeight(); renderBody(); renderWaterHist(); renderBadges(); renderLog(); renderCoach();
 }
 
 /* ---------- pencere ---------- */
@@ -1580,7 +1580,7 @@ $('dlBtn').addEventListener('click', async () => {
 if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { downloads = d; $('dlBtn').hidden = !d; }).catch(() => {});
 // yemek tahmini için Claude ve sesle yazma: yoksa sayfa elle girişle çalışır
 if (window.claude && typeof window.claude.use === 'function') {
-  window.claude.use('sample').then(s => { ai = s; if (data) renderNut(); if (s && $('aiBox')) $('aiBox').hidden = false; }).catch(() => {});
+  window.claude.use('sample').then(s => { ai = s; if (data) { renderNut(); renderCoach(); } if (s && $('aiBox')) $('aiBox').hidden = false; }).catch(() => {});
   window.claude.use('dictation').then(d => {
     if (!d) return;
     dict = d;
@@ -1849,6 +1849,7 @@ async function loadPhotos(){
 }
 function renderPhotos(){
   const lbl = p => dShort(p.date) + ' ' + parse(p.date).getFullYear();
+  if ($('pExp')) $('pExp').hidden = !photos.length;
   if (!photos.length) { $('pCmpBox').innerHTML = ''; $('pGal').innerHTML = '<p class="muted" style="margin:0;grid-column:1/-1">Henüz fotoğraf yok. İlkini ekle; bir ay sonra ikincisiyle yan yana koyarsın.</p>'; return; }
   if (!photos.some(p => p.id === pA)) pA = photos[0].id;
   if (!photos.some(p => p.id === pB)) pB = photos[photos.length-1].id;
@@ -1887,7 +1888,131 @@ $('pGal').addEventListener('click', async e => {
   const u = pUrls.get(b.dataset.pdel); if (u) { URL.revokeObjectURL(u); pUrls.delete(b.dataset.pdel); }
   photos = photos.filter(p => p.id !== b.dataset.pdel); renderPhotos(); toast('Fotoğraf silindi');
 });
+const blobToDataUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+if ($('pExp')) $('pExp').addEventListener('click', async () => {
+  if (!photos.length) return;
+  const btn = $('pExp'); btn.disabled = true; btn.textContent = 'Hazırlanıyor…';
+  try {
+    const list = [];
+    for (const p of photos) list.push({id: p.id, date: p.date, at: p.at || 0, type: p.blob.type || 'image/jpeg', dataUrl: await blobToDataUrl(p.blob)});
+    const json = JSON.stringify({v: 1, kind: 'sporum-photos', exported: today(), photos: list});
+    const filename = `sporum-fotolar-${today()}.json`;
+    if (downloads) await downloads.save({filename, data: json});
+    else {
+      const url = URL.createObjectURL(new Blob([json], {type: 'application/json'}));
+      const a = Object.assign(document.createElement('a'), {href: url, download: filename});
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    toast(`📤 ${list.length} fotoğraf dışa aktarıldı`);
+  } catch { toast('Fotoğraflar dışa aktarılamadı.'); }
+  finally { btn.disabled = false; btn.textContent = '📤 Dışa aktar'; }
+});
+if ($('pImp') && $('pImpFile')) {
+  $('pImp').addEventListener('click', () => $('pImpFile').click());
+  $('pImpFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    if (!(await PDB.open())) { toast('Bu tarayıcıda fotoğraf deposu açılamadı.'); return; }
+    try {
+      const j = JSON.parse(await f.text());
+      if (!j || j.kind !== 'sporum-photos' || !Array.isArray(j.photos)) { toast('Geçerli bir Sporum fotoğraf yedeği değil.'); return; }
+      const have = new Set(photos.map(p => p.id));
+      let added = 0;
+      for (const item of j.photos) {
+        if (!item || !isDate(item.date) || typeof item.dataUrl !== 'string' || !/^data:image\/[\w.+-]+;base64,/.test(item.dataUrl)) continue;
+        const id = typeof item.id === 'string' && /^[\w-]{1,40}$/.test(item.id) ? item.id : 'p' + uid();
+        if (have.has(id)) continue;
+        const blob = await (await fetch(item.dataUrl)).blob();
+        const rec = {id, date: item.date, at: numIn(item.at, 0, 9e15, Date.now()), blob};
+        await PDB.put(rec);
+        photos.push(rec); have.add(id); added++;
+      }
+      photos.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.at - b.at);
+      renderPhotos();
+      toast(added ? `📥 ${added} fotoğraf içe aktarıldı` : 'Yeni fotoğraf bulunamadı (hepsi zaten cihazda).');
+    } catch { toast('Fotoğraf yedeği okunamadı.'); }
+  });
+}
 loadPhotos();
+
+/* ---------- haftalık yapay zekâ koçu ---------- */
+const COACH_LS = 'sporum.coach';
+function renderCoach(){
+  const body = $('coachBody'), btn = $('coachBtn');
+  if (!body || !btn) return;
+  if (!ai) {
+    btn.disabled = true;
+    body.innerHTML = '<span>Gemini anahtarı girilmemiş. <b>İlerleme → 💾 Yedek → 🔑 Gemini anahtarı gir</b> bölümünden anahtarını ekleyince haftalık analiz açılır.</span>';
+    return;
+  }
+  btn.disabled = false;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(COACH_LS) || 'null'); } catch {}
+  if (saved && saved.ozet) {
+    const dt = saved.at ? new Date(saved.at).toLocaleDateString('tr-TR', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+    body.innerHTML = `<div style="display:grid;gap:8px;color:var(--ink)">
+      <div>${esc(saved.ozet)}</div>
+      ${saved.guclu ? `<div><b class="pos">👍 İyi giden:</b> ${esc(saved.guclu)}</div>` : ''}
+      ${saved.oneri ? `<div><b class="hot">🎯 Bu hafta için öneri:</b> ${esc(saved.oneri)}</div>` : ''}
+      ${dt ? `<div class="muted small">Son yorum: ${esc(dt)}</div>` : ''}
+    </div>`;
+  } else {
+    body.textContent = 'Son 7 günlük spor, beslenme, su ve kilo verilerini Gemini ile analiz edip kişisel öneriler al.';
+  }
+}
+function coachPrompt(){
+  const t = today(), days = Array.from({length: 7}, (_, i) => addDays(t, i - 6));
+  const prevDays = Array.from({length: 7}, (_, i) => addDays(t, i - 13));
+  const sumLogs = ds => {
+    const s = new Set(ds), ls = data.logs.filter(l => s.has(l.date));
+    const spor = ls.filter(l => l.type === 'spor'), walk = ls.filter(l => l.type === 'yuruyus');
+    return {
+      sporSayi: spor.length,
+      sporDk: spor.reduce((a,l) => a + l.min, 0),
+      yuruyusDk: walk.reduce((a,l) => a + l.min, 0),
+      turler: [...new Set(spor.map(l => l.kind).filter(Boolean))]
+    };
+  };
+  const wNow = sumLogs(days), wPrev = sumLogs(prevDays);
+  const mealDays = days.map(d => dayTot(d)).filter(x => x.kcal > 0);
+  const avgKcal = mealDays.length ? Math.round(mealDays.reduce((a,x) => a + x.kcal, 0) / mealDays.length) : 0;
+  const avgProt = mealDays.length ? Math.round(mealDays.reduce((a,x) => a + x.p, 0) / mealDays.length) : 0;
+  const waterVals = days.map(d => data.water[d] || 0).filter(v => v > 0);
+  const avgWater = waterVals.length ? Math.round(waterVals.reduce((a,v) => a + v, 0) / waterVals.length) : 0;
+  const ws = [...data.weights].sort((a,b) => a.date < b.date ? -1 : 1);
+  const lastW = ws.length ? ws[ws.length - 1] : null;
+  const oldW = ws.filter(w => w.date <= days[0]).slice(-1)[0] || null;
+  const summary = {
+    tarih: t,
+    hedefler: {haftalikSporDk: data.goals.spor, haftalikYuruyusDk: data.goals.walk, gunlukKcal: data.nut.kcal || null, gunlukProteinG: data.nut.protein || null, gunlukSuMl: data.nut.water || 2500, hedefKiloKg: data.profile.target || null},
+    son7Gun: {spor: wNow, ogunGirilenGun: mealDays.length, ortKcal: avgKcal || null, ortProteinG: avgProt || null, ortSuMl: avgWater || null},
+    onceki7Gun: {spor: wPrev},
+    kilo: {sonKg: lastW ? lastW.kg : null, yediGunOnceKg: oldW ? oldW.kg : null}
+  };
+  return `Sen samimi, motive edici ve gerçekçi bir Türkçe spor & beslenme koçusun ("sen" diliyle konuş).
+Aşağıdaki kullanıcının son 7 günlük verilerini incele ve SADECE şu JSON şemasında kısa, net, somut bir haftalık değerlendirme döndür:
+{"ozet":"2-3 cümle genel haftalık değerlendirme","guclu":"1 cümle bu hafta iyi giden şey","oneri":"1-2 cümle önümüzdeki günler için tek bir somut, uygulanabilir öneri"}
+Veride eksik olan alanları (null/0) uydurma, sadece mevcut veriye dayan.
+Veri: ${JSON.stringify(summary)}`;
+}
+if ($('coachBtn')) $('coachBtn').addEventListener('click', async () => {
+  if (!ai) { toast('Önce İlerleme → Yedek bölümünden Gemini anahtarını gir.'); return; }
+  const btn = $('coachBtn'), body = $('coachBody');
+  btn.disabled = true; btn.textContent = 'Analiz ediliyor…';
+  try {
+    const res = await ai(coachPrompt(), {modelTier: 'default'});
+    const raw = String(res && res.text || ''), a = raw.indexOf('{'), z = raw.lastIndexOf('}');
+    const j = JSON.parse(raw.slice(a, z + 1));
+    if (!j || !j.ozet) throw new Error('parse');
+    localStorage.setItem(COACH_LS, JSON.stringify({at: Date.now(), ozet: txt(j.ozet, 600), guclu: txt(j.guclu, 300), oneri: txt(j.oneri, 350)}));
+    renderCoach();
+  } catch (err) {
+    const c = err && err.code;
+    body.innerHTML = `<span class="neg">${esc(c === 'rate_limited' ? 'Çok sık istek gönderildi; biraz bekleyip tekrar dene.' : c === 'not_granted' ? 'Gemini anahtarı geçersiz veya izin yok.' : 'Haftalık yorum alınamadı. Biraz sonra tekrar dene.')}</span>`;
+  } finally {
+    btn.disabled = !ai; btn.textContent = '✨ Haftamı yorumla';
+  }
+});
 
 /* ---------- başlat ---------- */
 const ACT = ['qSpor','qWalk','qKilo','qMeal','nAdd','jNew','gSave'];
