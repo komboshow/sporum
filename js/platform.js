@@ -451,5 +451,8 @@
     });
     label(); row.appendChild(b);
     if (row.parentElement) initGDrive(row.parentElement);
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   });
 })();
