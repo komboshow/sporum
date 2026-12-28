@@ -11,6 +11,7 @@
   const KEY_LS = 'sporum.geminiKey';
   const MODEL_LS = 'sporum.geminiModel';
   const DEFAULT_MODEL = 'gemini-3.8-flash';   // çalışmazsa buraya güncel bir Gemini model adı yaz (ai.google.dev/gemini-api/docs/models)
+  const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
   const getKey = () => { try { return localStorage.getItem(KEY_LS) || ''; } catch { return ''; } };
   const getModel = () => { try { return localStorage.getItem(MODEL_LS) || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } };
   const err = (code, msg) => Object.assign(new Error(msg || code), {code});
@@ -24,14 +25,22 @@
       const parts = [];
       for (const img of opts.images || []) parts.push({inline_data: {mime_type: img.type || 'image/jpeg', data: await blobToB64(img)}});
       parts.push({text: String(prompt)});
+      const primary = getModel();
+      const models = primary === FALLBACK_MODEL ? [primary] : [primary, FALLBACK_MODEL];
+      const payload = JSON.stringify({contents: [{role: 'user', parts}], generationConfig: {responseMimeType: 'application/json', temperature: 0.2}});
       let res;
-      try {
-        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(getModel())}:generateContent`, {
-          method: 'POST', signal: opts.signal,
-          headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
-          body: JSON.stringify({contents: [{role: 'user', parts}], generationConfig: {responseMimeType: 'application/json', temperature: 0.2}})
-        });
-      } catch (e) { if (e && e.name === 'AbortError') throw e; throw err('network', 'Gemini’ye ulaşılamadı'); }
+      for (let i = 0; i < models.length; i++) {
+        try {
+          res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:generateContent`, {
+            method: 'POST', signal: opts.signal,
+            headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+            body: payload
+          });
+        } catch (e) { if (e && e.name === 'AbortError') throw e; throw err('network', 'Gemini’ye ulaşılamadı'); }
+        if (res.ok) break;
+        const canFallback = i < models.length - 1 && (res.status === 404 || res.status === 429 || res.status >= 500);
+        if (!canFallback) break;
+      }
       if (res.status === 429) throw err('rate_limited');
       if (res.status === 400 || res.status === 401 || res.status === 403) throw err('not_granted', 'Gemini anahtarı geçersiz ya da izin yok');
       if (!res.ok) throw err('http_' + res.status);
