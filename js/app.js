@@ -1735,14 +1735,29 @@ hro.observe($('hVol'));
 const BODY = [['waist','Bel'],['chest','Göğüs'],['hips','Kalça'],['arm','Kol'],['thigh','Bacak (uyluk)'],['neck','Boyun']];
 let bSel = 'waist', bPts = [];
 const bodySorted = () => [...data.body].sort((a,b) => a.date < b.date ? -1 : 1);
+const whrFmt = new Intl.NumberFormat('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+function whrStatus(r){
+  const sex = data && data.nut && data.nut.sex;
+  if (sex === 'e') return r < 0.9 ? ['İdeal aralık', 'pos'] : r < 1.0 ? ['Orta risk', 'hot'] : ['Yüksek risk', 'neg'];
+  if (sex === 'k') return r < 0.8 ? ['İdeal aralık', 'pos'] : r < 0.85 ? ['Orta risk', 'hot'] : ['Yüksek risk', 'neg'];
+  return ['Ref: E <0,90 · K <0,80', ''];
+}
 function renderBody(){
   if (!$('bFigs')) return;
   const all = bodySorted();
-  $('bFigs').innerHTML = BODY.map(([k,l]) => {
+  const cards = BODY.map(([k,l]) => {
     const h = all.filter(x => x[k]), last = h[h.length-1], first = h[0];
     const d = last && first && h.length > 1 ? last[k] - first[k] : null;
     return `<div class="mbox"><span>${l}</span><b>${last ? nf.format(last[k]) + '<small style="font-size:15px"> cm</small>' : '—'}</b><span>${d === null ? (last ? dShort(last.date) : 'kayıt yok') : (d < 0 ? '<span class="pos">−' + nf.format(-d) + '</span>' : d > 0 ? '+' + nf.format(d) : '±0') + ' cm, ilk ölçümden beri'}</span></div>`;
-  }).join('');
+  });
+  const lw = all.filter(x => x.waist).pop(), lh = all.filter(x => x.hips).pop();
+  if (lw && lh) {
+    const r = lw.waist / lh.hips, [st, cls] = whrStatus(r);
+    cards.push(`<div class="mbox"><span>Bel / Kalça (WHR)</span><b class="${cls}">${whrFmt.format(r)}</b><span>${esc(st)}</span></div>`);
+  } else {
+    cards.push(`<div class="mbox"><span>Bel / Kalça (WHR)</span><b>—</b><span>bel ve kalça girince hesaplanır</span></div>`);
+  }
+  $('bFigs').innerHTML = cards.join('');
   const sel = $('bSel');
   sel.innerHTML = BODY.map(([k,l]) => `<option value="${k}" ${k === bSel ? 'selected' : ''}>${l}</option>`).join('');
   const svg = $('bChart'), W = svg.clientWidth || 600, H = 220, L = 40, R = 12, T = 14, Bt = 26;
@@ -1777,6 +1792,7 @@ function addBody(date){
   openDlg(had ? 'Ölçüleri düzelt' : 'Ölçü ekle', `
     <label class="f">Tarih<input id="bDate" type="date" value="${d0}" max="${t}" required></label>
     <div class="mfields">${BODY.map(([k,l]) => `<label class="f">${l} (cm)<input id="b_${k}" type="text" inputmode="decimal" autocomplete="off" value="${val(k)}" placeholder="${last && last[k] ? 'son: ' + dec(last[k]) : ''}"></label>`).join('')}</div>
+    <div id="bWhrLive" class="muted small" style="margin:0" aria-live="polite"></div>
     <p class="muted small" style="margin:0">İstediğin kadarını doldur, boş bırakılanlar kaydedilmez. Aynı güne yeniden girersen o günün ölçüleri güncellenir.</p>`,
     'Kaydet', async () => {
       const d = $('bDate').value;
@@ -1791,6 +1807,17 @@ function addBody(date){
       if (!n) throw new Error('En az bir ölçü yaz.');
       await change(() => { data.body = data.body.filter(x => x.date !== d); data.body.push(o); }, `📏 ${n} ölçü kaydedildi`);
     });
+  const updWhr = () => {
+    const w = pnum($('b_waist').value), h = pnum($('b_hips').value), el = $('bWhrLive');
+    if (!el) return;
+    if (w >= 10 && w <= 300 && h >= 10 && h <= 300) {
+      const r = w / h, [st, cls] = whrStatus(r);
+      el.innerHTML = `📐 Bel / Kalça Oranı (WHR): <b class="${cls}">${whrFmt.format(r)}</b> · ${esc(st)}`;
+    } else el.textContent = '';
+  };
+  $('b_waist').addEventListener('input', updWhr);
+  $('b_hips').addEventListener('input', updWhr);
+  updWhr();
 }
 $('bAdd').addEventListener('click', () => addBody());
 $('bSel').addEventListener('change', e => { bSel = e.target.value; if (data) renderBody(); });
